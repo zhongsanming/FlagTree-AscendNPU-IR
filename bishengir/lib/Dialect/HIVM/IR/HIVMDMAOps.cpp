@@ -289,7 +289,6 @@ static LogicalResult verifyPadMode(LoadOp op) {
         return op.emitOpError(
             "pad_mode unset or PadNull: src and dst shapes must match!");
     }
-    }
 
     if (op.getPadValue()) {
       return op.emitOpError(
