@@ -161,6 +161,14 @@ void FlattenOpsPass::runOnOperation() {
   auto funcOp = getOperation();
   if (hacc::utils::isHost(funcOp))
     return;
+  // TLE: keep the explicit tile.cube_launch path rank-preserving.
+  bool hasExplicitMmad = false;
+  funcOp.walk([&](Operation *op) {
+    if (op->getName().getStringRef() == "hivm.hir.mmadL1")
+      hasExplicitMmad = true;
+  });
+  if (hasExplicitMmad)
+    return;
 
   RewritePatternSet patterns(&getContext());
   patterns.add<FlattenOpsRewritePattern>(patterns.getContext());

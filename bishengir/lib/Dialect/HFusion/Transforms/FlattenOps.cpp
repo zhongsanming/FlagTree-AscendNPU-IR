@@ -100,6 +100,13 @@ void hfusion::populateFlattenOpsPattern(RewritePatternSet &patterns) {
 
 void FlattenOpsPass::runOnOperation() {
   auto funcOp = getOperation();
+  bool hasExplicitMmad = false;
+  funcOp.walk([&](Operation *op) {
+    if (op->getName().getStringRef() == "hivm.hir.mmadL1")
+      hasExplicitMmad = true;
+  });
+  if (hasExplicitMmad)
+    return;
   if (!util::shouldApplyFlattenOpsPass(funcOp))
     return;
 

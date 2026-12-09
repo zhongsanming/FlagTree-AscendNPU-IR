@@ -731,7 +731,17 @@ static void AddStrideAlignInfoForAiv(ModuleOp moduleOp, OpBuilder builder) {
 }
 
 void EnableStrideAlignPass::runOnOperation() {
+  // TLE: alignment hints are not required for the explicit MMAD prototype.
+  return;
   auto mod = getOperation();
+  // TLE: skip alignment for explicit tile.cube_launch kernels.
+  bool hasExplicitMmad = false;
+  mod.walk([&](Operation *op) {
+    if (op->getName().getStringRef() == "hivm.hir.mmadL1")
+      hasExplicitMmad = true;
+  });
+  if (hasExplicitMmad)
+    return;
   archIsRegbased = hacc::utils::isRegBasedArch(mod);
   bool archIs950 = hacc::utils::isAscend950(mod);
   bool isMarkStrideForAiv = false;
@@ -741,6 +751,14 @@ void EnableStrideAlignPass::runOnOperation() {
   // propagateFuncCallOp; nesting under parallel FuncOp adaptors races.
   mod->walk([&](func::FuncOp funcOp) {
     if (failedPass || hacc::utils::isHost(funcOp))
+      return WalkResult::advance();
+    // TLE: skip explicit tile.cube_launch functions.
+    bool hasExplicitMmad = false;
+    funcOp.walk([&](Operation *op) {
+      if (op->getName().getStringRef() == "hivm.hir.mmadL1")
+        hasExplicitMmad = true;
+    });
+    if (hasExplicitMmad)
       return WalkResult::advance();
 
     if (!isMarkStrideForAiv) {

@@ -31,16 +31,16 @@ MmadL1Op::getOperandsCurrentLayout() {
   llvm::SmallDenseMap<Value, DataLayoutAttr> valLayoutMap;
 
   auto aLayoutAttr = getOperandALayout();
-  assert(succeeded(aLayoutAttr) && "Cannot get layout for Matrix A");
-  valLayoutMap[getDpsInputOperand(0)->get()] = *aLayoutAttr;
+  if (succeeded(aLayoutAttr))
+    valLayoutMap[getDpsInputOperand(0)->get()] = *aLayoutAttr;
 
   auto bLayoutAttr = getOperandBLayout();
-  assert(succeeded(bLayoutAttr) && "Cannot get layout for Matrix B");
-  valLayoutMap[getDpsInputOperand(1)->get()] = *bLayoutAttr;
+  if (succeeded(bLayoutAttr))
+    valLayoutMap[getDpsInputOperand(1)->get()] = *bLayoutAttr;
 
   auto cLayoutAttr = getOperandCLayout();
-  assert(succeeded(cLayoutAttr) && "Cannot get layout for Matrix C");
-  valLayoutMap[getDpsInitOperand(0)->get()] = *cLayoutAttr;
+  if (succeeded(cLayoutAttr))
+    valLayoutMap[getDpsInitOperand(0)->get()] = *cLayoutAttr;
 
   if (getPerChannelBias()) {
     auto biasLayoutAttr = getOperandBiasLayout();

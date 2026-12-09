@@ -1236,6 +1236,10 @@ std::vector<std::pair<Value, Value>> getOperationAliasInfo(Operation *op) {
       .Case([&](hivm::BitcastOp op) {
         result.emplace_back(op.getResult(), op.getSrc());
       })
+      .Case([&](UnrealizedConversionCastOp op) {
+        if (op->getNumOperands() == 1 && op->getNumResults() == 1)
+          result.emplace_back(op.getResult(0), op.getOperand(0));
+      })
       .Case([&](memref::CastOp op) {
         result.emplace_back(op.getResult(), op.getViewSource());
       })

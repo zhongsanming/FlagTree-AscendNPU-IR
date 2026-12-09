@@ -63,6 +63,14 @@ static bool hasScopeOperation(func::FuncOp function) {
 
 void PropagateReshapePass::runOnOperation() {
   func::FuncOp f = getOperation();
+  // TLE: skip for explicit tile.cube_launch MMADs.
+  bool hasExplicitMmad = false;
+  f.walk([&](Operation *op) {
+    if (op->getName().getStringRef() == "hivm.hir.mmadL1")
+      hasExplicitMmad = true;
+  });
+  if (hasExplicitMmad)
+    return;
   MLIRContext *context = &getContext();
 
   PropagateReshapeOptions options;

@@ -54,6 +54,9 @@ public:
     }
 
     bool noLayoutConflict() const { // TODO: Might wanna check the fractal sizes?
+      // TLE: values that never received layout information are left as-is.
+      if (!currentLayout || !targetLayout)
+        return true;
       return currentLayout.getDataLayout() == targetLayout.getDataLayout(); }
 
     DataLayoutAttr currentLayout;

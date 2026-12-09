@@ -358,6 +358,8 @@ getLocalMatmulOperandALayoutImpl(Operation *operation) {
 
   bool isTranspose = op.isMatmulATransposed();
   switch (*rank) {
+  case kDimOne:
+    return DataLayoutAttr::get(op->getContext(), DataLayout::ND);
   case kDimTwo:
   case kDimThree: {
     DataLayout expected = isTranspose ? DataLayout::nZ : DataLayout::zN;
@@ -389,6 +391,8 @@ getLocalMatmulOperandBLayoutImpl(Operation *operation) {
 
   bool isTranspose = op.isMatmulBTransposed();
   switch (*rank) {
+  case kDimOne:
+    return DataLayoutAttr::get(op->getContext(), DataLayout::ND);
   case kDimTwo:
   case kDimThree: {
     DataLayout expected = isTranspose ? DataLayout::nZ : DataLayout::zN;
@@ -419,6 +423,8 @@ getLocalMatmulOperandCLayoutImpl(Operation *operation) {
     return failure();
 
   switch (*rank) {
+  case kDimOne:
+    return DataLayoutAttr::get(op->getContext(), DataLayout::ND);
   case kDimTwo:
   case kDimThree:
     return DataLayoutAttr::get(op->getContext(), DataLayout::DOTC_ND);
@@ -436,16 +442,16 @@ getLocalMatmulOperandsCurrentLayoutImpl(Operation *operation) {
   llvm::SmallDenseMap<Value, DataLayoutAttr> valLayoutMap;
 
   auto aLayoutAttr = op.getOperandALayout();
-  assert(succeeded(aLayoutAttr) && "Cannot get layout for Matrix A");
-  valLayoutMap[op.getMatmulA()] = *aLayoutAttr;
+  if (succeeded(aLayoutAttr))
+    valLayoutMap[op.getMatmulA()] = *aLayoutAttr;
 
   auto bLayoutAttr = op.getOperandBLayout();
-  assert(succeeded(bLayoutAttr) && "Cannot get layout for Matrix B");
-  valLayoutMap[op.getMatmulB()] = *bLayoutAttr;
+  if (succeeded(bLayoutAttr))
+    valLayoutMap[op.getMatmulB()] = *bLayoutAttr;
 
   auto cLayoutAttr = op.getOperandCLayout();
-  assert(succeeded(cLayoutAttr) && "Cannot get layout for Matrix C");
-  valLayoutMap[op.getMatmulC()] = *cLayoutAttr;
+  if (succeeded(cLayoutAttr))
+    valLayoutMap[op.getMatmulC()] = *cLayoutAttr;
 
   return valLayoutMap;
 }

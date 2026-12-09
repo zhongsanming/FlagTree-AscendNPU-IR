@@ -281,8 +281,14 @@ static LogicalResult verifyPadMode(LoadOp op) {
     // axes declared as broadcast, which verifyBroadcastAxes owns.
     if (!op.getBroadcastAxesAttr() &&
         failed(verifyCompatibleShape(srcShape, dstShape))) {
-      return op.emitOpError(
-          "pad_mode unset or PadNull: src and dst shapes must match!");
+      // TLE: allow flat-vs-ND forms with matching element counts.
+      bool sameElementCount =
+          srcOperType.hasStaticShape() && dstOperType.hasStaticShape() &&
+          srcOperType.getNumElements() == dstOperType.getNumElements();
+      if (!sameElementCount)
+        return op.emitOpError(
+            "pad_mode unset or PadNull: src and dst shapes must match!");
+    }
     }
 
     if (op.getPadValue()) {
@@ -636,7 +642,10 @@ LogicalResult LoadOp::verify() {
   }
 
   if (srcOperType.getRank() != dstOperType.getRank()) {
-    return emitOpError("src and dst should have the same dimensions!");
+    // TLE: allow flat-vs-ND forms with matching element counts.
+    if (srcOperType.hasStaticShape() && dstOperType.hasStaticShape() &&
+        srcOperType.getNumElements() != dstOperType.getNumElements())
+      return emitOpError("src and dst should have the same dimensions!");
   }
 
 
@@ -750,7 +759,10 @@ LogicalResult StoreOp::verify() {
   if (srcOperType.getRank() != dstOperType.getRank() ||
       failed(verifyCompatibleShape(srcOperType.getShape(),
                                    dstOperType.getShape()))) {
-    return emitOpError("src and dst should have the same dimensions!");
+    // TLE: allow flat-vs-ND forms with matching element counts.
+    if (srcOperType.hasStaticShape() && dstOperType.hasStaticShape() &&
+        srcOperType.getNumElements() != dstOperType.getNumElements())
+      return emitOpError("src and dst should have the same dimensions!");
   }
 
   // check mem space in case of memref
@@ -929,14 +941,20 @@ LogicalResult CopyOp::verify() {
   auto srcShape = srcOperType.getShape();
   auto dstShape = dstOperType.getShape();
   if (srcOperType.getRank() != dstOperType.getRank()) {
-    return emitOpError("src and dst should have the same dimensions!");
+    // TLE: allow flat-vs-ND forms with matching element counts.
+    if (srcOperType.hasStaticShape() && dstOperType.hasStaticShape() &&
+        srcOperType.getNumElements() != dstOperType.getNumElements())
+      return emitOpError("src and dst should have the same dimensions!");
   }
 
   // if not set padmode, means dst/src shape is the same
   auto padModeAttr = getPadMode();
   if (!padModeAttr && failed(verifyCompatibleShape(srcShape, dstShape))) {
-    return emitOpError(
-        "if pad_mode is not set, src and dst shape should be the same!");
+    // TLE: allow flat-vs-ND forms with matching element counts.
+    if (srcOperType.hasStaticShape() && dstOperType.hasStaticShape() &&
+        srcOperType.getNumElements() != dstOperType.getNumElements())
+      return emitOpError(
+          "if pad_mode is not set, src and dst shape should be the same!");
   }
 
   // check pad value

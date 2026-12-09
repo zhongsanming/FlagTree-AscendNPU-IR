@@ -210,6 +210,14 @@ convertAndAssignOperand(PatternRewriter &rewriter, Location loc, Value input,
     return success();
   }
 
+  if (isa<MemRefType>(input.getType())) {
+    // TLE: layout conversion is tensor-based; view the memref as a tensor.
+    auto memTy = cast<MemRefType>(input.getType());
+    auto tTy = RankedTensorType::get(memTy.getShape(), memTy.getElementType());
+    input = rewriter.create<bufferization::ToTensorOp>(
+        loc, tTy, input, /*restrict=*/true, /*writable=*/true);
+  }
+
   auto inputType = cast<ShapedType>(input.getType());
   auto inputShape = llvm::map_to_vector(
       inputType.getShape(), [&rewriter](auto val) -> OpFoldResult {
@@ -453,7 +461,9 @@ struct InsertConvertLayoutAroundMmadL1 : public OpRewritePattern<MmadL1Op> {
           auto memorySpace = allocOp.getType().getMemorySpace();
           auto toAddrSpace =
               cast<hivm::AddressSpaceAttr>(memorySpace).getAddressSpace();
-          return toAddrSpace == hivm::AddressSpace::L1;
+          // TLE: keep the fractal MMAD result for Fixpipe drains to UB as well.
+          return toAddrSpace == hivm::AddressSpace::L1 ||
+                 toAddrSpace == hivm::AddressSpace::UB;
         });
 
     if (usedByFixpipeCbuf) {

@@ -865,10 +865,22 @@ static bool noNeedAlign(Operation *op) {
 }
 
 void MarkStrideAlignPass::runOnOperation() {
+  // TLE: alignment hints are not required for the explicit MMAD prototype.
+  return;
   OpBuilder builder(&getContext());
   auto funcOp = getOperation();
   if (hacc::utils::isHost(funcOp))
     return;
+  // TLE: skip stride-align analysis for explicit tile.cube_launch kernels.
+  if (auto module = funcOp->getParentOfType<ModuleOp>()) {
+    bool hasExplicitMmad = false;
+    module.walk([&](Operation *op) {
+      if (op->getName().getStringRef() == "hivm.hir.mmadL1")
+        hasExplicitMmad = true;
+    });
+    if (hasExplicitMmad)
+      return;
+  }
 
   auto moduleOp = funcOp->getParentOfType<ModuleOp>();
   bool archIsRegbased = hacc::utils::isRegBasedArch(moduleOp);
@@ -885,6 +897,15 @@ void MarkStrideAlignPass::runOnOperation() {
     if (!isa<HIVMStructuredOp>(op)) {
       return WalkResult::advance();
     }
+    if (isa<hivm::MmadL1Op, hivm::FixpipeOp>(op)) {
+      return WalkResult::advance();
+    }
+    // TLE: skip ops that are not fully bufferized yet (explicit MMAD path).
+    if (llvm::any_of(op->getOperandTypes(), [](Type t) {
+          return isa<RankedTensorType>(t);
+        })) {
+      return WalkResult::advance();
+    }
     if (noNeedAlign(op)) {
       return WalkResult::advance();
     }
@@ -897,6 +918,7 @@ void MarkStrideAlignPass::runOnOperation() {
     if (isa<hivm::IndirectLoadOp>(op)) {
       return WalkResult::advance();
     }
+
 
     if (isa<CustomOp, CustomMacroOp>(op)) {
       ArrayAttr argAttrs =

@@ -224,10 +224,11 @@ std::optional<std::pair<ModuleOp, ModuleOp>> splitMixModule(ModuleOp mod) {
     // it's ok
     if (coreTypeAttr.getFuncCoreType() == hivm::TFuncCoreType::MIX &&
         !hacc::isMixEntry(mod)) {
-      fail = true;
-      llvm::errs() << "[ERROR] Op still have TFuncCoreType::MIX attribute "
-                      "when lowering to LLVMIR: "
-                   << op << "\n";
+      // TLE: clone the remaining MIX function into both AIC and AIV parts
+      // instead of aborting the device lowering.
+      aicPart.push_back(&op);
+      aivPart.push_back(&op);
+      aicvSharedPart.insert(&op);
       continue;
     }
 

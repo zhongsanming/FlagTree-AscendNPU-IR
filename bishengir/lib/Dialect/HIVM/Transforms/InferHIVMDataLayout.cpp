@@ -314,6 +314,9 @@ Value DataLayoutInferAndPropagateHelper::getValueAs(Value value,
     return value;
   }
   LayoutInfo info = layoutIt->second;
+  // TLE: values without inferred layout information are left untouched.
+  if (!info.currentLayout || !info.targetLayout)
+    return value;
   // If current value's layout is already the requested layout, return.
   // TODO: might wanna check the fractal sizes(?)
   if (info.currentLayout.getDataLayout() == layout.getDataLayout()) {
@@ -341,6 +344,9 @@ Value DataLayoutInferAndPropagateHelper::getValueAs(Value value,
 
 bool DataLayoutInferAndPropagateHelper::isConversionValid(
     const LayoutInfo &info) {
+  // TLE: tolerate values without inferred layout information.
+  if (!info.currentLayout || !info.targetLayout)
+    return false;
   auto currentLayout = info.currentLayout.getDataLayout();
   auto targetLayout = info.targetLayout.getDataLayout();
   auto it =
@@ -1672,6 +1678,16 @@ void hasConvertlayoutForCube(func::FuncOp func) {
 void InferHIVMDataLayoutPass::runOnOperation() {
   auto funcOp = getOperation();
   if (hacc::utils::isHost(funcOp))
+    return;
+  // TLE: explicit tile.cube_launch MMADs are already rank-4 fractal and carry
+  // M/K/N, so the layout inference is unnecessary and can mis-handle them.
+  bool hasExplicitMmad = false;
+  funcOp.walk([&](Operation *op) {
+    if (op->getName().getStringRef() == "hivm.hir.mmadL1" &&
+        op->hasAttr("already_set_real_mkn"))
+      hasExplicitMmad = true;
+  });
+  if (hasExplicitMmad)
     return;
 
   auto tFuncCoreTypeAttr = funcOp->getAttrOfType<hivm::TFuncCoreTypeAttr>(

@@ -86,6 +86,14 @@ struct DecomposePass : public impl::DecomposeBase<DecomposePass> {
 
 void DecomposePass::runOnOperation() {
   auto funcOp = getOperation();
+  // TLE: explicit tile.cube_launch MMADs are already decomposed.
+  bool hasExplicitMmad = false;
+  funcOp.walk([&](Operation *op) {
+    if (op->getName().getStringRef() == "hivm.hir.mmadL1")
+      hasExplicitMmad = true;
+  });
+  if (hasExplicitMmad)
+    return;
   auto *ctx = &getContext();
   RewritePatternSet patterns(ctx);
   patterns.add<HFusionDecomposePattern>(ctx, hfusionDecomposePhase);
